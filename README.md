@@ -2,7 +2,7 @@
 
 [![npm](https://img.shields.io/npm/v/@fmarinoa/error-catalog)](https://www.npmjs.com/package/@fmarinoa/error-catalog)
 
-Typed HTTP error catalog: one class per error, a `{ code?, message }` body, a JSON Schema for it, a one-line log format, and an Express error handler.
+Typed HTTP error catalog: one class per error, a `{ code?, message, issues? }` body, a JSON Schema for it, a one-line log format, and an Express error handler.
 
 ## Install
 
@@ -40,20 +40,23 @@ new UpstreamError({ statusCode: 504, detail: cause }); // a list of statuses: on
 - Each key becomes a class. Instances are `CatalogError` and `Error`, with `name` equal to the key.
 - `message` is optional: without it, the key is the default message (`new BadRequestError().message` is `"BadRequestError"`).
 - `code` is optional: a business code for organizations that have one. Without it, the body is `{ message }` and the log line has no `code`.
-- `err.toJSON()` returns `{ code, message }` only.
-- `String(err)` returns one line of JSON with `code`, `message`, `statusCode` and `detail`. Errors inside `detail` become `{ name, message, stack }`. Circular or BigInt details fall back to `util.inspect`. A 5xx also logs its own `stack`, unless `detail` is an `Error` (its stack already says where it failed); a 4xx never does.
+- `err.toJSON()` returns `{ code, message, issues }` only (`issues` when there are any).
+- `String(err)` returns one line of JSON with `code`, `message`, `statusCode`, `issues` and `detail`. Errors inside `detail` become `{ name, message, stack }`. Circular or BigInt details fall back to `util.inspect`. A 5xx also logs its own `stack`, unless `detail` is an `Error` (its stack already says where it failed); a 4xx never does.
 
 ## fromIssues
 
-Builds an error from validation issues: each one as `path: message`, joined with `; `. An issue is `{ message, path? }`, the [Standard Schema](https://standardschema.dev) shape:
+Builds an error whose body carries the validation issues as an array. An issue is `{ message, path? }`, the [Standard Schema](https://standardschema.dev) shape; the path is joined with `.`:
 
 ```ts
-const error = BadRequestError.fromIssues(
-  "Invalid login input",
-  result.error.issues,
-);
-// "Invalid login input: username: Invalid input: expected string, received undefined; password: Too small: expected string to have >=8 characters"
+BadRequestError.fromIssues("Validation failed", result.error.issues).toJSON();
+// {
+//   code: "0.1.0",
+//   message: "Validation failed",
+//   issues: [{ path: "0.title", message: "Invalid input: expected string, received undefined" }]
+// }
 ```
+
+`String(error)` logs the same `issues` array. An issue without a path has no `path` key.
 
 ### Validation libraries
 
@@ -74,7 +77,7 @@ BadRequestError.fromIssues(
   "Invalid login input",
   error.details.map(({ message }) => ({ message })),
 );
-// "Invalid login input: username is required; address.zip must be a number"
+// issues: [{ message: "username is required" }, { message: "address.zip must be a number" }]
 ```
 
 class-validator: its errors are a tree, so flatten it.
@@ -96,12 +99,12 @@ BadRequestError.fromIssues(
   "Invalid login input",
   toIssues(await validate(input)),
 );
-// "Invalid login input: username: username should not be empty; address.zip: zip must be a number ..."
+// issues: [{ path: "username", message: "username should not be empty" }, { path: "address.zip", message: "zip must be a number" }]
 ```
 
 ## schema
 
-`errors.schema` is the JSON Schema of the body, with `code` as an enum of the catalog codes. `code` is required only when every error has one, and absent when none has:
+`errors.schema` is the JSON Schema of the body, with `code` as an enum of the catalog codes and an optional `issues` array. `code` is required only when every error has one, and absent when none has:
 
 ```ts
 errors.schema; // { type: "object", properties: { code: { enum: [...] }, message: { type: "string" } }, ... }

@@ -1,8 +1,19 @@
+const issues = {
+  type: "array",
+  items: {
+    type: "object",
+    properties: { path: { type: "string" }, message: { type: "string" } },
+    required: ["message"],
+    additionalProperties: false,
+  },
+} as const;
+
 export interface BodySchema {
   type: "object";
   properties: {
     code?: { type: "string"; enum: string[] };
     message: { type: "string" };
+    issues: typeof issues;
   };
   required: ("code" | "message")[];
   additionalProperties: false;
@@ -14,7 +25,7 @@ export function bodySchema(codes: readonly (string | undefined)[]): BodySchema {
   if (!defined.length) {
     return {
       type: "object",
-      properties: { message: { type: "string" } },
+      properties: { message: { type: "string" }, issues },
       required: ["message"],
       additionalProperties: false,
     };
@@ -24,6 +35,7 @@ export function bodySchema(codes: readonly (string | undefined)[]): BodySchema {
     properties: {
       code: { type: "string", enum: defined },
       message: { type: "string" },
+      issues,
     },
     // required only when every error has one
     required:

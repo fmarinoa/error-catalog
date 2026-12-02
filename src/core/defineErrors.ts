@@ -1,5 +1,5 @@
 import { CatalogError } from "./CatalogError.js";
-import { type Issue, withIssues } from "./issues.js";
+import { type BodyIssue, type Issue, toBodyIssues } from "./issues.js";
 import { type BodySchema, bodySchema } from "./schema.js";
 
 export interface ErrorSpec {
@@ -20,8 +20,13 @@ type Status<C> = C extends readonly (infer N extends number)[]
     : never;
 
 type Props<C> = C extends readonly number[]
-  ? { message?: string; detail?: unknown; statusCode: C[number] }
-  : { message?: string; detail?: unknown };
+  ? {
+      message?: string;
+      detail?: unknown;
+      issues?: readonly BodyIssue[];
+      statusCode: C[number];
+    }
+  : { message?: string; detail?: unknown; issues?: readonly BodyIssue[] };
 
 type CtorArgs<C> = {} extends Props<C> ? [props?: Props<C>] : [props: Props<C>];
 
@@ -45,11 +50,16 @@ function errorClass(name: string, spec: ErrorSpec) {
   return {
     [name]: class extends CatalogError {
       static fromIssues(message: string, issues: readonly Issue[]) {
-        return new this({ message: withIssues(message, issues) });
+        return new this({ message, issues: toBodyIssues(issues) });
       }
 
       constructor(
-        props: { message?: string; detail?: unknown; statusCode?: number } = {},
+        props: {
+          message?: string;
+          detail?: unknown;
+          issues?: readonly BodyIssue[];
+          statusCode?: number;
+        } = {},
       ) {
         super({
           name,
@@ -57,6 +67,7 @@ function errorClass(name: string, spec: ErrorSpec) {
           statusCode: props.statusCode ?? defaultStatus,
           message: props.message ?? spec.message ?? name,
           detail: props.detail,
+          issues: props.issues,
         });
       }
     },
@@ -67,9 +78,9 @@ function errorClass(name: string, spec: ErrorSpec) {
  * Builds a typed error catalog: each key becomes an error class.
  *
  * Every class extends `CatalogError` (and `Error`), with `name` equal to its key, and has:
- * - `toJSON()`: the body a client sees, `{ code?, message }`; never `detail`, `statusCode` or `stack`.
- * - `toString()`: one line of JSON for logs, with `code`, `message`, `statusCode` and `detail`, plus `stack` for a 5xx whose `detail` is not an `Error`.
- * - `fromIssues(message, issues)`: an error from validation issues (Standard Schema shape).
+ * - `toJSON()`: the body a client sees, `{ code?, message, issues? }`; never `detail`, `statusCode` or `stack`.
+ * - `toString()`: one line of JSON for logs, with `code`, `message`, `statusCode`, `issues` and `detail`, plus `stack` for a 5xx whose `detail` is not an `Error`.
+ * - `fromIssues(message, issues)`: an error whose body carries the validation issues as `issues: [{ path?, message }]` (Standard Schema shape).
  *
  * The catalog also has `schema`, the JSON Schema of the body, so the key `schema` is reserved.
  *
@@ -106,7 +117,7 @@ function errorClass(name: string, spec: ErrorSpec) {
  * const result = LoginRequest.safeParse(body);
  * if (!result.success) {
  *   throw BadRequestError.fromIssues("Invalid login input", result.error.issues);
- *   // "Invalid login input: username: Invalid input: expected string, received undefined"
+ *   // body: { message: "Invalid login input", issues: [{ path: "username", message: "Invalid input: expected string, received undefined" }] }
  * }
  * ```
  *

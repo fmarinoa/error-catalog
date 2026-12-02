@@ -4,15 +4,17 @@ export interface Issue {
   path?: readonly (PropertyKey | { key: PropertyKey })[];
 }
 
+// an issue as the client sees it: path joined with "."
+export interface BodyIssue {
+  path?: string;
+  message: string;
+}
+
 const segment = (part: PropertyKey | { key: PropertyKey }) =>
   String(typeof part === "object" ? part.key : part);
 
-// "<message>: path: issue; path: issue", with no prefix for an issue without a path
-export function withIssues(message: string, issues: readonly Issue[]) {
-  const lines = issues.map((issue) =>
-    issue.path?.length
-      ? `${issue.path.map(segment).join(".")}: ${issue.message}`
-      : issue.message,
+// no `path` key for an issue without a path
+export const toBodyIssues = (issues: readonly Issue[]): BodyIssue[] =>
+  issues.map(({ path, message }) =>
+    path?.length ? { path: path.map(segment).join("."), message } : { message },
   );
-  return lines.length ? `${message}: ${lines.join("; ")}` : message;
-}
