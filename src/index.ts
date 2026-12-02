@@ -7,5 +7,5 @@ export type {
   ErrorSpec,
   Specs,
 } from "./core/defineErrors.js";
-export type { Issue } from "./core/issues.js";
+export type { BodyIssue, Issue } from "./core/issues.js";
 export type { BodySchema } from "./core/schema.js";
