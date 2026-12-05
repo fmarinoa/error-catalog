@@ -58,6 +58,23 @@ BadRequestError.fromIssues("Validation failed", result.error.issues).toJSON();
 
 `String(error)` logs the same `issues` array. An issue without a path has no `path` key.
 
+To take the error class as a parameter (a validation middleware, say), type it as `IssuesFactory`. Any catalog class fits, a list of statuses too:
+
+```ts
+import type { IssuesFactory } from "@fmarinoa/error-catalog";
+
+const validateBody =
+  (schema: z.ZodType, error: IssuesFactory = BadRequestError) =>
+  (req, res, next) => {
+    const result = schema.safeParse(req.body);
+    next(
+      result.success
+        ? undefined
+        : error.fromIssues("Invalid body", result.error.issues),
+    );
+  };
+```
+
 ### Validation libraries
 
 zod, Valibot, ArkType and any other Standard Schema library: pass their issues as they are.

@@ -2,6 +2,7 @@ import type { ErrorRequestHandler } from "express";
 
 import { CatalogError } from "../core/CatalogError.js";
 
+/** The options of `errorHandler`. */
 export interface ErrorHandlerOptions {
   /** Turns any error that isn't a `CatalogError` (a bug, a library's error) into one. */
   fallback: (err: unknown) => CatalogError;

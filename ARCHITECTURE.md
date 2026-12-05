@@ -26,7 +26,7 @@ Dependencies point one way: adapters depend on the core, the core never imports 
 
 - **`src/index.ts`**: the public API of `.`; only re-exports. Anything not re-exported here (or from an adapter) is internal.
 - **`src/core/CatalogError.ts`**: the base class. `toJSON()` is the client body; `toString()` is the log line.
-- **`src/core/defineErrors.ts`**: `defineErrors`, the spec types (`ErrorSpec`, `Specs`) and the generated class types (`ErrorClass`, `Catalog`). One class per key, plus `schema`.
+- **`src/core/defineErrors.ts`**: `defineErrors`, the spec types (`ErrorSpec`, `Specs`) and the generated class types (`ErrorClass`, `IssuesFactory`, `Catalog`). One class per key, plus `schema`.
 - **`src/core/issues.ts`**: `Issue` (the Standard Schema issue shape), `BodyIssue` and the conversion between them.
 - **`src/core/schema.ts`**: `BodySchema` and the JSON Schema of the body, built from the list of codes.
 - **`src/adapters/express.ts`**: `errorHandler` and `ErrorHandlerOptions`, published as `./express`. Express is an optional peer, imported only as `import type`.
@@ -34,10 +34,10 @@ Dependencies point one way: adapters depend on the core, the core never imports 
 
 ## Public API
 
-| Entry       | Exports                                                                                                                 |
-| ----------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `.`         | `defineErrors`, `CatalogError`; types `Catalog`, `ErrorClass`, `ErrorSpec`, `Specs`, `Issue`, `BodyIssue`, `BodySchema` |
-| `./express` | `errorHandler`; type `ErrorHandlerOptions`                                                                              |
+| Entry       | Exports                                                                                                                                  |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `.`         | `defineErrors`, `CatalogError`; types `Catalog`, `ErrorClass`, `ErrorSpec`, `IssuesFactory`, `Specs`, `Issue`, `BodyIssue`, `BodySchema` |
+| `./express` | `errorHandler`; type `ErrorHandlerOptions`                                                                                               |
 
 Changing any of these is a change to the public API: see versioning in [AGENTS.md](AGENTS.md).
 
@@ -69,6 +69,7 @@ Changing any of these is a change to the public API: see versioning in [AGENTS.m
 - **A plain JSON Schema, no zod.** Zero runtime dependencies; any OpenAPI generator takes a JSON Schema.
 - **No adapter per validation library.** `Issue` is the Standard Schema shape, so zod, Valibot and ArkType work as they are; Joi and class-validator get a recipe in the README. An adapter is added when a user asks for one.
 - **Issues as an array, not in the message.** A client can map each issue to a field; a flattened string forced parsing. Breaking in 0.2.0: the old `path: message; ...` string is gone.
+- **`IssuesFactory`, not a default for `ErrorClass`.** `ErrorClass<number>` (or any default) rejects a class with a list of statuses, whose constructor requires `statusCode`; a bare `ErrorClass` would read as "any class" and not be one. `IssuesFactory` keeps only `fromIssues`, so every class fits.
 - **Own stack only for a 5xx without an `Error` in `detail`.** A 4xx is expected, not a bug, and its stack is noise; an `Error` in `detail` already says where it failed.
 - **`core/` and `adapters/`, no `ports/` or interfaces.** One file per responsibility is enough at this size; a new framework is one file in `adapters/` and a new subpath in `exports`.
 - **ESM only, built with `tsc`.** No bundler and no dual build to maintain; `require(esm)` covers CommonJS.

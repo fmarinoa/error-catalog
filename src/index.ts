@@ -5,6 +5,7 @@ export type {
   Catalog,
   ErrorClass,
   ErrorSpec,
+  IssuesFactory,
   Specs,
 } from "./core/defineErrors.js";
 export type { BodyIssue, Issue } from "./core/issues.js";

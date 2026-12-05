@@ -2,6 +2,11 @@ import { inspect } from "node:util";
 
 import type { BodyIssue } from "./issues.js";
 
+/**
+ * The base class of every catalog error. `instanceof CatalogError` matches any of them.
+ *
+ * @typeParam N The status, narrowed to the spec's when it is known.
+ */
 export class CatalogError<N extends number = number> extends Error {
   readonly code: string | undefined;
   readonly statusCode: N;
@@ -31,7 +36,7 @@ export class CatalogError<N extends number = number> extends Error {
     this.issues = issues;
   }
 
-  // the body a client sees: nothing about detail, statusCode or stack; no code key without a code
+  /** The body a client sees: `{ code?, message, issues? }`. Never `detail`, `statusCode` or `stack`. */
   toJSON(): { code?: string; message: string; issues?: readonly BodyIssue[] } {
     return {
       ...(this.code !== undefined && { code: this.code }),
@@ -40,7 +45,7 @@ export class CatalogError<N extends number = number> extends Error {
     };
   }
 
-  // single-line JSON, one log event per error
+  /** One line of JSON for logs, with `code`, `message`, `statusCode`, `issues`, `detail`, and `stack` for a 5xx whose `detail` is not an `Error`. */
   toString(): string {
     const { code, message, statusCode, detail, issues } = this;
     // where a server failure was thrown; an Error in detail already has its cause's stack, and a 4xx is no bug

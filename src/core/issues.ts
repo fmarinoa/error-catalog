@@ -1,11 +1,13 @@
-// one issue, shaped like zod's and Standard Schema's (path segments may be { key })
+/** A validation issue in the Standard Schema shape, as zod, Valibot and ArkType report it. */
 export interface Issue {
   message: string;
+  /** Segments to the failing field; a segment may be `{ key }`. */
   path?: readonly (PropertyKey | { key: PropertyKey })[];
 }
 
-// an issue as the client sees it: path joined with "."
+/** An issue as the client sees it in the body. */
 export interface BodyIssue {
+  /** The path joined with `.` (`"address.zip"`); absent when the issue has none. */
   path?: string;
   message: string;
 }
