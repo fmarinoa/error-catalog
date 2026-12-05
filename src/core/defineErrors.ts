@@ -2,15 +2,17 @@ import { CatalogError } from "./CatalogError.js";
 import { type BodyIssue, type Issue, toBodyIssues } from "./issues.js";
 import { type BodySchema, bodySchema } from "./schema.js";
 
+/** One entry of the catalog passed to `defineErrors`. */
 export interface ErrorSpec {
-  // a list: the constructor must get one of them
+  /** The HTTP status. A list (`[503, 504]`) makes the constructor require one of them. */
   statusCode: number | readonly number[];
-  // a business code, for organizations that have one
+  /** A business code, for organizations that have one. Without it, no code anywhere. */
   code?: string;
-  // without one, the key is the message
+  /** The default message. Without it, the key is the message. */
   message?: string;
 }
 
+/** The catalog passed to `defineErrors`: error name to its spec. */
 export type Specs = Record<string, ErrorSpec>;
 
 type Status<C> = C extends readonly (infer N extends number)[]
@@ -30,15 +32,56 @@ type Props<C> = C extends readonly number[]
 
 type CtorArgs<C> = {} extends Props<C> ? [props?: Props<C>] : [props: Props<C>];
 
-export type ErrorClass<C> = {
-  new (...args: CtorArgs<C>): CatalogError<Status<C>>;
+/**
+ * The class `defineErrors` builds for one key.
+ *
+ * @typeParam StatusCode The spec's `statusCode` as written, not a status: `404`, or `readonly [503, 504]` for a list.
+ * `ErrorClass<number>` rejects a class with a list of statuses, because its constructor requires `statusCode`:
+ * to take any class and call `fromIssues` on it, use `IssuesFactory`.
+ *
+ * @example
+ * ```ts
+ * const { NotFoundError, UpstreamError } = defineErrors({
+ *   NotFoundError: { statusCode: 404 },
+ *   UpstreamError: { statusCode: [503, 504] },
+ * });
+ *
+ * const notFound: ErrorClass<404> = NotFoundError;
+ * const upstream: ErrorClass<readonly [503, 504]> = UpstreamError;
+ * ```
+ */
+export type ErrorClass<StatusCode> = {
+  new (...args: CtorArgs<StatusCode>): CatalogError<Status<StatusCode>>;
   fromIssues(
     message: string,
     issues: readonly Issue[],
-  ): CatalogError<Status<C>>;
-  readonly prototype: CatalogError<Status<C>>;
+  ): CatalogError<Status<StatusCode>>;
+  readonly prototype: CatalogError<Status<StatusCode>>;
 };
 
+/**
+ * Any catalog class, seen only by its `fromIssues`: a single status or a list.
+ *
+ * @example A validation step that takes the error to throw
+ * ```ts
+ * const { BadRequestError, UpstreamError } = defineErrors({
+ *   BadRequestError: { statusCode: 400 },
+ *   UpstreamError: { statusCode: [503, 504] },
+ * });
+ *
+ * const check = (issues: readonly Issue[], error: IssuesFactory = BadRequestError) => {
+ *   if (issues.length) throw error.fromIssues("Invalid input", issues);
+ * };
+ *
+ * check([{ path: ["username"], message: "Required" }]); // throws BadRequestError
+ * check([], UpstreamError); // a list of statuses fits too
+ * ```
+ */
+export type IssuesFactory = {
+  fromIssues(message: string, issues: readonly Issue[]): CatalogError;
+};
+
+/** What `defineErrors` returns: one `ErrorClass` per key, plus `schema`. */
 export type Catalog<T extends Specs> = {
   [K in keyof T & string]: ErrorClass<T[K]["statusCode"]>;
 } & { readonly schema: BodySchema };

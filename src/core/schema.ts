@@ -8,6 +8,7 @@ const issues = {
   },
 } as const;
 
+/** The JSON Schema of the body, as `errors.schema` returns it. `code` is an enum of the catalog's codes. */
 export interface BodySchema {
   type: "object";
   properties: {

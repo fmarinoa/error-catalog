@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 
-import { CatalogError, defineErrors } from "../../src/index.js";
+import {
+  CatalogError,
+  type IssuesFactory,
+  defineErrors,
+} from "../../src/index.js";
 import { errors } from "../catalog.js";
 
 const { BadRequestError, UpstreamError, ClientClosedError } = errors;
@@ -31,6 +35,14 @@ describe("error classes", () => {
     new UpstreamError({ statusCode: 500 });
     // @ts-expect-error a list without statusCode does not typecheck
     new UpstreamError();
+  });
+
+  test("IssuesFactory takes any class, a list of statuses too", () => {
+    const factories: IssuesFactory[] = [BadRequestError, UpstreamError];
+    assert.deepEqual(
+      factories.map((error) => error.fromIssues("x", []).statusCode),
+      [400, 503],
+    );
   });
 
   test("without a message, the key is the default message", () => {
